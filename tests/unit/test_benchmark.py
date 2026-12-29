@@ -1213,6 +1213,35 @@ def test__add_adjusted_scores_errors():
     assert scores.equals(expected)
 
 
+def test__add_adjusted_scores_null_uniform_quality():
+    """Test _add_adjusted_scores keeps other quality scores when UniformSynthesizer has NaN."""
+    # Setup
+    scores = pd.DataFrame({
+        'Synthesizer': ['HMASynthesizer', 'MultiTableUniformSynthesizer', 'ErroredSynthesizer'],
+        'Dataset': ['dataset1', 'dataset1', 'dataset1'],
+        'Train_Time': [2.0, 0.5, np.nan],
+        'Sample_Time': [1.0, 0.25, np.nan],
+        'Quality_Score': [0.85, np.nan, np.nan],
+        'Error': [None, 'ClientError: EntityTooLarge', 'RuntimeError'],
+    })
+    expected = pd.DataFrame({
+        'Synthesizer': ['HMASynthesizer', 'MultiTableUniformSynthesizer', 'ErroredSynthesizer'],
+        'Dataset': ['dataset1', 'dataset1', 'dataset1'],
+        'Train_Time': [2.0, 0.5, np.nan],
+        'Sample_Time': [1.0, 0.25, np.nan],
+        'Quality_Score': [0.85, np.nan, np.nan],
+        'Error': [None, 'ClientError: EntityTooLarge', 'RuntimeError'],
+        'Adjusted_Total_Time': [3.5, 1.5, 0.75],
+        'Adjusted_Quality_Score': [0.85, np.nan, np.nan],
+    })
+
+    # Run
+    _add_adjusted_scores(scores, 10.0)
+
+    # Assert
+    pd.testing.assert_frame_equal(scores, expected)
+
+
 def test__add_adjusted_scores_missing_fallback():
     """Test _add_adjusted_scores with the UniformSynthesizer row missing."""
     # Setup
