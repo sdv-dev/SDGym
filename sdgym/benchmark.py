@@ -1211,13 +1211,10 @@ def _add_adjusted_scores(scores, timeout):
         if 'Adjusted_Quality_Score' not in scores.columns:
             continue
 
-        if pd.isna(base_quality_score):
-            scores.loc[dataset_mask, 'Adjusted_Quality_Score'] = None
-            continue
-
         has_error = errors.notna()
         original_quality = scores.loc[dataset_mask, 'Quality_Score']
-        adjusted_quality = np.where(has_error, base_quality_score, original_quality)
+        fallback_quality = np.nan if pd.isna(base_quality_score) else base_quality_score
+        adjusted_quality = np.where(has_error, fallback_quality, original_quality)
         scores.loc[dataset_mask, 'Adjusted_Quality_Score'] = adjusted_quality
 
     return scores
