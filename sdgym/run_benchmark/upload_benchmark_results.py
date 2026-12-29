@@ -189,8 +189,14 @@ def get_dataset_details(results, modality, aws_access_key_id, aws_secret_access_
         return pd.DataFrame(columns=DATASET_DETAILS_COLUMNS)
 
     dataset_infos = pd.concat(dataset_infos, ignore_index=True)
+    # Failed synthesizers are assigned the baseline score, so exclude them explicitly.
+    # A dataset without any successful synthesizer has no best model.
+    successful_results = results.dropna(subset=['Adjusted_Quality_Score'])
+    if 'Error' in successful_results.columns:
+        successful_results = successful_results[successful_results['Error'].isna()]
+
     best_model_map = (
-        results
+        successful_results
         .sort_values('Adjusted_Quality_Score', ascending=False)
         .groupby('Dataset')['Synthesizer']
         .first()

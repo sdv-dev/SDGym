@@ -241,6 +241,42 @@ def test_get_dataset_details(mock_dataset_explorer):
 @patch('sdgym.run_benchmark.upload_benchmark_results.DatasetExplorer')
 @patch(
     'sdgym.run_benchmark.upload_benchmark_results.DATASET_DETAILS_COLUMNS',
+    ['Dataset', 'Best Model'],
+)
+def test_get_dataset_details_no_winner(mock_dataset_explorer):
+    """Test that only synthesizers that ran successfully can be the best model of a dataset."""
+    # Setup
+    timeout = 'Synthesizer Timeout'
+    results = pd.DataFrame({
+        'Dataset': ['all_failed', 'all_failed', 'no_score', 'no_score', 'one_failed', 'one_failed'],
+        'Synthesizer': ['HMASynthesizer', 'HSASynthesizer'] * 3,
+        # Synthesizers that fail are assigned the score of the baseline
+        'Adjusted_Quality_Score': [0.6, 0.6, None, None, 0.6, 0.5],
+        'Error': [timeout, 'MemoryError', None, None, timeout, None],
+    })
+    public_explorer = Mock()
+    private_explorer = Mock()
+    mock_dataset_explorer.side_effect = [public_explorer, private_explorer]
+    public_explorer._load_and_summarize_datasets.return_value = [
+        {'Dataset': 'all_failed'},
+        {'Dataset': 'no_score'},
+        {'Dataset': 'one_failed'},
+    ]
+    private_explorer._load_and_summarize_datasets.return_value = []
+
+    # Run
+    dataset_details = get_dataset_details(results, 'multi_table', 'access', 'secret')
+
+    # Assert
+    best_models = dataset_details.set_index('Dataset')['Best Model']
+    assert pd.isna(best_models['all_failed'])
+    assert pd.isna(best_models['no_score'])
+    assert best_models['one_failed'] == 'HSASynthesizer'
+
+
+@patch('sdgym.run_benchmark.upload_benchmark_results.DatasetExplorer')
+@patch(
+    'sdgym.run_benchmark.upload_benchmark_results.DATASET_DETAILS_COLUMNS',
     ['Dataset', 'Total_Num_Rows', 'Availability', 'Best Model', 'Data Modality'],
 )
 def test_get_dataset_details_returns_empty_when_no_datasets_found(mock_dataset_explorer):
