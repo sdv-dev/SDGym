@@ -191,6 +191,7 @@ def get_dataset_details(results, modality, aws_access_key_id, aws_secret_access_
     dataset_infos = pd.concat(dataset_infos, ignore_index=True)
     best_model_map = (
         results
+        .dropna(subset=['Adjusted_Quality_Score'])
         .sort_values('Adjusted_Quality_Score', ascending=False)
         .groupby('Dataset')['Synthesizer']
         .first()

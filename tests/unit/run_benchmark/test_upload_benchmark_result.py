@@ -273,6 +273,58 @@ def test_get_dataset_details_returns_empty_when_no_datasets_found(mock_dataset_e
     assert out.empty is True
 
 
+@patch('sdgym.run_benchmark.upload_benchmark_results.DatasetExplorer')
+@patch(
+    'sdgym.run_benchmark.upload_benchmark_results.DATASET_DETAILS_COLUMNS',
+    ['Dataset', 'Total_Num_Rows', 'Availability', 'Best Model', 'Data Modality'],
+)
+def test_get_dataset_details_no_winner(mock_dataset_explorer):
+    """Test the `get_dataset_details` method handles the case of no winner."""
+    # Setup
+    results = pd.DataFrame({
+        'Dataset': ['A', 'A', 'B', 'B', 'C', 'D'],
+        'Synthesizer': [
+            'GaussianCopulaSynthesizer',
+            'TVAESynthesizer',
+            'GaussianCopulaSynthesizer',
+            'TVAESynthesizer',
+            'CTGANSynthesizer',
+            'CopulaGANSynthesizer',
+        ],
+        'Adjusted_Quality_Score': [None, None, 0.7, 0.5, 0.8, 0.1],
+    })
+    modality = 'single_table'
+
+    public_explorer = Mock()
+    private_explorer = Mock()
+    mock_dataset_explorer.side_effect = [public_explorer, private_explorer]
+
+    public_explorer._load_and_summarize_datasets.return_value = [
+        {'Dataset': 'A', 'Total_Num_Rows': 10},
+        {'Dataset': 'B', 'Total_Num_Rows': 20},
+    ]
+    private_explorer._load_and_summarize_datasets.return_value = [
+        {'Dataset': 'C', 'Total_Num_Rows': 30},
+    ]
+
+    # Run
+    dataset_details = get_dataset_details(results, modality, 'access', 'secret')
+
+    # Assert
+    expected = pd.DataFrame({
+        'Dataset': ['A', 'B', 'C'],
+        'Total_Num_Rows': [10, 20, 30],
+        'Availability': ['Public', 'Public', 'Private'],
+        'Best Model': [None, 'GaussianCopulaSynthesizer', 'CTGANSynthesizer'],
+        'Data Modality': [modality, modality, modality],
+    })
+    assert_frame_equal(
+        dataset_details.sort_values('Dataset').reset_index(drop=True),
+        expected.sort_values('Dataset').reset_index(drop=True),
+        check_dtype=False,
+    )
+
+
 @patch('sdgym.run_benchmark.upload_benchmark_results.yaml.safe_load')
 @patch('builtins.open', new_callable=mock_open)
 def test_get_model_details(mock_open, mock_yaml_load):
